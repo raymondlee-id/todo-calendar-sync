@@ -13,7 +13,8 @@ from preview_sync import LIST_MAPPING, SHANGHAI, completed_day, resolve_names
 
 
 PROPERTY_ID = "String {b74cd490-b2e0-4f44-9138-dbe5b6f9a04b} Name TodoCompletion"
-TEST_PREFIX = "[同步测试]"
+TEST_LISTS = {"🔧 工作待办", "☕ 生活日常"}
+TEST_PREFIXES = ("[同步测试]", "同步测试 ")
 
 
 def write_event(token, method, path, body=None):
@@ -85,7 +86,9 @@ def plan_sync(token, mode):
     # 所有列表和日历都读完才生成写入动作，避免遗漏数据时误删。
     operations = []
     for key, (name, task, day) in tasks.items():
-        if mode == "test" and not task["title"].startswith(TEST_PREFIX):
+        if mode == "test" and (
+            name not in TEST_LISTS or not task["title"].startswith(TEST_PREFIXES)
+        ):
             continue
         current = existing.get(key)
         calendar = LIST_MAPPING[name]
