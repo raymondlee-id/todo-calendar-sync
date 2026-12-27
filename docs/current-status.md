@@ -1,31 +1,41 @@
 # 当前状态
 
-最后更新:2026-12-27  |  当前阶段:阶段一（账号授权与可行性验证，未完成）
-
-> 只保留"现在"的状态,不写流水账。旧阶段内容压缩成几行,或移到 docs/archive/。
+最后更新：2026-12-27 | 当前阶段：手动写入与去重已验证，待历史补录和定时部署
 
 ## 已完成
-- 已有协作文档初始化脚本 `init_ai_docs.py` 和 `AGENTS.md`、`docs/` 文档骨架。脚本未在本次运行验证，业务功能进度待确认。
+
+- [x] 个人微软账号授权。日历列表在 `Calendars.ReadBasic` 下复现 403 `ErrorAccessDenied`，`Calendars.Read` 对照成功。现用 `Tasks.Read` 和 `Calendars.ReadWrite`，已验证「工作」「生活」日历可创建和删除测试事件。
+- [x] GitHub Actions 跨运行续期。后续独立运行读取上一轮写回的缓存并静默取得新令牌。仓库保留公开，使用 `cache-writeback` Environment 和仓库级缓存 Secret。
+- [x] 首次只读预览。五个 To Do 列表及两个日历均唯一匹配。上海时区 2026-11-28 至 2026-12-27 预览为「工作」0 条、「生活」8 条，其中生活日常 7 条、生活愿望 1 条。用户已确认这 8 条可补录。
+- [x] 手动同步验证。「工作」「生活」各创建一条测试记录。旧去重标记被截断后，已仅修复两条事件的扩展属性。独立复验两边均为新增 0、更新 0、删除 0，同时完成缓存续期和写回。
+- 验证记录：[跨运行续期](https://github.com/raymondlee-id/todo-calendar-sync/actions/runs/52069050285)、[30 天预览](https://github.com/raymondlee-id/todo-calendar-sync/actions/runs/52070312843)、[手动写入](https://github.com/raymondlee-id/todo-calendar-sync/actions/runs/52071822716)、[标记修复](https://github.com/raymondlee-id/todo-calendar-sync/actions/runs/52072301174)、[独立零变更复验](https://github.com/raymondlee-id/todo-calendar-sync/actions/runs/52072355745)。本阶段相关脚本语法检查通过，未跑全量回归。
 
 ## 进行中
-- 阶段一：账号授权与可行性验证。已注册支持个人 Microsoft 账号的 Entra 应用，并配置 `http://localhost` 回调及 Microsoft Graph 委托权限 `Tasks.Read`、`Calendars.ReadBasic`。
-- 用户本地运行 `scripts/check_connection.py`，已完成浏览器登录和授权，成功读取 7 个 Microsoft To Do 列表。Outlook 日历列表请求（`GET /me/calendars`）返回 HTTP 403，具体错误码和原因待确认。
-- 验证脚本留在本地，尚未提交。后续恢复时先定位日历请求的 403。日历事件写入和后台令牌续期均未验证。
 
-## 待办与想法
-> 中途冒出、当前任务不处理的事项;做完或放弃后删除。
-- 待确认。
+- [ ] 真实任务的 30 天补录尚未执行。执行前重新核对补录范围，区分已批准的生活记录和本阶段产生的测试记录。
+- [ ] 改名、取消完成、删除原任务后保留历史、跨午夜和限流等场景尚未做真实回归。
+- [ ] 每小时调度尚未实现或启用。现有工作流仅手动触发。
 
 ## 已知问题
-- 业务已知问题和已尝试的方案待确认。
+
+- 缓存写回依赖有期限的细粒度 PAT。到期前替换 `MSAL_CACHE_WRITE_PAT` 并手动验证写回。写回失败会停止当轮日历变更；若微软授权本身失效，需要重新进行交互授权。
+- Outlook 扩展属性在本次测试中将旧标记截断为 255 字符。现用固定长度摘要保存关联，已通过两条测试事件复验。
+- 两条手动同步测试事件仍在各自目标日历，保留了原事件内容。
 
 ## 下一步
-1. 恢复阶段一时，定位 Outlook 日历列表 HTTP 403，完成只读验证。
-2. 验证试写事件、后台续期及授权缓存的安全持久化，再进入核心同步开发。
+
+1. 验证改名、取消完成和历史保留，并处理测试记录。
+2. 更新 30 天预览并核对已授权的补录范围，然后手动补录，检查写入结果。
+3. 确认开跑后，实现每小时第 17 分钟调度与 7 天回看，验收首次定时运行和跨运行缓存写回。
+
+## 待办与想法
+
+- 定时运行前明确 PAT 轮换的操作安排。
+- 将来若再考虑私有化，先确认当前 GitHub 套餐支持私有仓库的 Environment Secret 和分支规则。
 
 ## 关键文件
-- [实施计划](implementation-plan.md) 记录六个阶段、目标技术选型、业务规则和验收标准。当前验证进度以本页为准。
-- `scripts/check_connection.py` 是尚未提交的本地只读验证入口。
-- `init_ai_docs.py` 用于初始化协作文档及可选 Python 测试模板。
-- `AGENTS.md` 记录协作约定和验收流程。
-- 正式同步入口、自动化测试和部署工作流尚未建立。
+
+- [实施计划](implementation-plan.md) 记录目标与验收标准，本页记录实际进度。
+- `scripts/check_connection.py` 是本地 Graph 连接检查入口。
+- `scripts/check_cloud_refresh.py`、`scripts/preview_sync.py`、`scripts/sync_completed.py` 分别负责云端续期、预览和同步。
+- `.github/workflows/check-cloud-refresh.yml` 是手动运行入口。
