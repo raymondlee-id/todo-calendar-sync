@@ -1,6 +1,8 @@
 name: Check cloud token refresh
 
 on:
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       preview_only:
@@ -20,6 +22,7 @@ on:
           - test
           - backfill
           - repair-test
+          - incremental
 
 permissions:
   contents: read
@@ -28,7 +31,7 @@ concurrency: check-cloud-refresh
 
 jobs:
   refresh:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'schedule' && vars.SYNC_SCHEDULE_ENABLED == 'true'))
     environment: cache-writeback
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -47,4 +50,4 @@ jobs:
           GH_TOKEN: ${{ !inputs.preview_only && secrets.MSAL_CACHE_WRITE_PAT || '' }}
           PREVIEW_ONLY: ${{ inputs.preview_only }}
           EXPECTED_SOURCE_RUN: ${{ inputs.expected_source_run }}
-          SYNC_MODE: ${{ inputs.sync_mode }}
+          SYNC_MODE: ${{ github.event_name == 'schedule' && 'incremental' || inputs.sync_mode }}

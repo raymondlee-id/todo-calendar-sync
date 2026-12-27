@@ -19,7 +19,7 @@ def main() -> int:
         payload = json.loads(os.environ.pop("MSAL_TOKEN_CACHE"))
         preview_only = os.environ.get("PREVIEW_ONLY") == "true"
         mode = os.environ.get("SYNC_MODE", "none")
-        if mode not in {"none", "test", "backfill", "repair-test"} or (preview_only and mode != "none"):
+        if mode not in {"none", "test", "backfill", "repair-test", "incremental"} or (preview_only and mode != "none"):
             print("运行模式组合无效。", file=sys.stderr)
             return 1
         expected_run = os.environ["EXPECTED_SOURCE_RUN"].strip()
