@@ -1,0 +1,26 @@
+name: Check cloud token refresh
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: check-cloud-refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install msal
+      - run: python scripts/check_cloud_refresh.py
+        env:
+          MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
+          MSAL_TOKEN_CACHE: ${{ secrets.MSAL_TOKEN_CACHE }}
