@@ -67,9 +67,12 @@ def plan_sync(token, mode):
     existing = {}
     query = urlencode({
         "$select": "id",
-        "$filter": f"singleValueExtendedProperties/Any(ep: ep/id eq '{PROPERTY_ID}')",
+        "$filter": (
+            f"singleValueExtendedProperties/any(ep: ep/id eq '{PROPERTY_ID}' "
+            """and startswith(ep/value,'{"task":'))"""
+        ),
         "$expand": f"singleValueExtendedProperties($filter=id eq '{PROPERTY_ID}')",
-    })
+    }, quote_via=quote)
     for name, calendar_id in calendars.items():
         path = f"me/calendars/{quote(calendar_id, safe='')}/events"
         for event in iter_items(f"{path}?{query}", token):

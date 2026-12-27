@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from urllib.error import HTTPError
 
 import msal
 
@@ -13,6 +14,7 @@ from sync_completed import apply_sync, plan_sync
 
 
 def main() -> int:
+    stage = "加载授权缓存"
     try:
         payload = json.loads(os.environ.pop("MSAL_TOKEN_CACHE"))
         preview_only = os.environ.get("PREVIEW_ONLY") == "true"
@@ -42,6 +44,7 @@ def main() -> int:
             return 1
 
         # 跳过缓存中的访问令牌，确保本次运行实际执行续期。
+        stage = "静默续期"
         result = app.acquire_token_silent_with_error(
             ["Tasks.Read", "Calendars.ReadWrite"], accounts[0], force_refresh=True
         )
@@ -49,6 +52,7 @@ def main() -> int:
             print("静默续期失败。", file=sys.stderr)
             return 1
 
+        stage = "读取同步数据"
         if preview_only:
             preview(result["access_token"], days=30)
             return 0
@@ -69,6 +73,7 @@ def main() -> int:
             print("续期缓存超出 Secret 大小限制。", file=sys.stderr)
             return 1
         # 通过标准输入交给 gh 加密，避免缓存出现在命令行或日志中。
+        stage = "写回缓存"
         subprocess.run(
             ["gh", "secret", "set", "MSAL_TOKEN_CACHE", "--repo", os.environ["GITHUB_REPOSITORY"]],
             input=value.encode("utf-8"),
@@ -79,12 +84,18 @@ def main() -> int:
         )
         print(f"已静默续期，缓存已写回（运行 {run_id}）。")
         if operations is not None:
+            stage = "写入日历"
             apply_sync(token, operations)
     except PreviewError as exc:
         print(f"预览失败：{exc}", file=sys.stderr)
         return 1
+    except HTTPError as exc:
+        request_id = exc.headers.get("request-id", "") if exc.headers else ""
+        print(f"{stage}失败（Graph HTTP {exc.code}，请求 ID {request_id}）。", file=sys.stderr)
+        exc.close()
+        return 1
     except Exception as exc:
-        print(f"云端运行失败（{type(exc).__name__}）。", file=sys.stderr)
+        print(f"{stage}失败（{type(exc).__name__}）。", file=sys.stderr)
         return 1
 
     return 0
