@@ -9,11 +9,11 @@ from check_connection import iter_items
 
 
 LIST_MAPPING = {
-    "工作待办": "工作",
-    "工作跟进": "工作",
-    "生活日常": "生活",
-    "生活愿望": "生活",
-    "生活提升": "生活",
+    "🔧 工作待办": "工作",
+    "🗂 工作跟进": "工作",
+    "☕ 生活日常": "生活",
+    "📷 生活愿望": "生活",
+    "📕生活提升": "生活",
 }
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 
