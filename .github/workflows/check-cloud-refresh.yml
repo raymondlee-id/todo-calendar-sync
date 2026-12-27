@@ -3,6 +3,10 @@ name: Check cloud token refresh
 on:
   workflow_dispatch:
     inputs:
+      preview_only:
+        description: "Preview the initial 30 days without writing calendars or the cache."
+        default: false
+        type: boolean
       expected_source_run:
         description: "Previous run ID. Leave empty only for the initial cache."
         required: false
@@ -31,5 +35,6 @@ jobs:
         env:
           MS_CLIENT_ID: ${{ vars.MS_CLIENT_ID }}
           MSAL_TOKEN_CACHE: ${{ secrets.MSAL_TOKEN_CACHE }}
-          GH_TOKEN: ${{ secrets.MSAL_CACHE_WRITE_PAT }}
+          GH_TOKEN: ${{ !inputs.preview_only && secrets.MSAL_CACHE_WRITE_PAT || '' }}
+          PREVIEW_ONLY: ${{ inputs.preview_only }}
           EXPECTED_SOURCE_RUN: ${{ inputs.expected_source_run }}

@@ -10,9 +10,8 @@ from urllib.request import Request, urlopen
 import msal
 
 
-def count_items(path: str, token: str) -> int:
+def iter_items(path: str, token: str):
     url = f"https://graph.microsoft.com/v1.0/{path}"
-    count = 0
     while url:
         # 分页链接必须仍指向 Graph，避免把令牌发往其他主机。
         target = urlsplit(url)
@@ -21,9 +20,12 @@ def count_items(path: str, token: str) -> int:
         request = Request(url, headers={"Authorization": f"Bearer {token}"})
         with urlopen(request, timeout=20) as response:
             page = json.load(response)
-        count += len(page["value"])
+        yield from page["value"]
         url = page.get("@odata.nextLink")
-    return count
+
+
+def count_items(path: str, token: str) -> int:
+    return sum(1 for _ in iter_items(path, token))
 
 
 def report_graph_error(response: HTTPError, token: str) -> None:

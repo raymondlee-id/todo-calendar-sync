@@ -8,17 +8,20 @@ import sys
 import msal
 
 from check_connection import count_items
+from preview_sync import preview
 
 
 def main() -> int:
     try:
         payload = json.loads(os.environ.pop("MSAL_TOKEN_CACHE"))
+        preview_only = os.environ.get("PREVIEW_ONLY") == "true"
         expected_run = os.environ["EXPECTED_SOURCE_RUN"].strip()
         source_run = payload.get("source_run")
-        if source_run != (expected_run or None):
+        if not preview_only and source_run != (expected_run or None):
             print("缓存来源与预期运行不符。", file=sys.stderr)
             return 1
-        print(f"缓存来源：{expected_run or '初始缓存'}")
+        if not preview_only:
+            print(f"缓存来源：{expected_run or '初始缓存'}")
         cache = msal.SerializableTokenCache()
         cache.deserialize(json.dumps(payload["cache"] if source_run else payload))
         app = msal.PublicClientApplication(
@@ -39,6 +42,10 @@ def main() -> int:
         if not result or not result.get("access_token"):
             print("静默续期失败。", file=sys.stderr)
             return 1
+
+        if preview_only:
+            preview(result["access_token"], days=30)
+            return 0
 
         count_items("me/todo/lists", result["access_token"])
         count_items("me/calendars", result["access_token"])
