@@ -8,7 +8,7 @@ import sys
 import msal
 
 from check_connection import count_items
-from preview_sync import preview
+from preview_sync import PreviewError, preview
 
 
 def main() -> int:
@@ -66,6 +66,9 @@ def main() -> int:
             timeout=30,
             check=True,
         )
+    except PreviewError as exc:
+        print(f"预览失败：{exc}", file=sys.stderr)
+        return 1
     except Exception as exc:
         print(f"云端续期验证失败（{type(exc).__name__}）。", file=sys.stderr)
         return 1

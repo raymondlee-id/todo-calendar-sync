@@ -18,17 +18,21 @@ LIST_MAPPING = {
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 
 
+class PreviewError(ValueError):
+    pass
+
+
 def resolve_names(items, names):
     resolved = {}
     for item in items:
         name = item["displayName"] if "displayName" in item else item["name"]
         if name in names:
             if name in resolved:
-                raise ValueError(f"名称重复：{name}")
+                raise PreviewError(f"名称重复：{name}")
             resolved[name] = item["id"]
     missing = names - resolved.keys()
     if missing:
-        raise ValueError(f"未找到：{', '.join(sorted(missing))}")
+        raise PreviewError(f"未找到：{', '.join(sorted(missing))}")
     return resolved
 
 
@@ -53,7 +57,10 @@ def preview(token: str, days: int) -> None:
         for task in iter_items(path, token):
             if task["status"] != "completed":
                 continue
-            day = completed_day(task["completedDateTime"])
+            try:
+                day = completed_day(task["completedDateTime"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise PreviewError(f"{name} 中存在无法解析完成时间的任务。") from exc
             if start <= day <= today:
                 counts[name] += 1
 
