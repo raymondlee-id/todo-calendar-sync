@@ -11,6 +11,14 @@ on:
         description: "Previous run ID. Leave empty only for the initial cache."
         required: false
         type: string
+      sync_mode:
+        description: "Manual sync mode. Test only uses tasks starting with [同步测试]."
+        type: choice
+        default: none
+        options:
+          - none
+          - test
+          - backfill
 
 permissions:
   contents: read
@@ -38,3 +46,4 @@ jobs:
           GH_TOKEN: ${{ !inputs.preview_only && secrets.MSAL_CACHE_WRITE_PAT || '' }}
           PREVIEW_ONLY: ${{ inputs.preview_only }}
           EXPECTED_SOURCE_RUN: ${{ inputs.expected_source_run }}
+          SYNC_MODE: ${{ inputs.sync_mode }}

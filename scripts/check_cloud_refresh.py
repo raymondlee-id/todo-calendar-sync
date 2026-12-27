@@ -9,19 +9,25 @@ import msal
 
 from check_connection import count_items
 from preview_sync import PreviewError, preview
+from sync_completed import apply_sync, plan_sync
 
 
 def main() -> int:
     try:
         payload = json.loads(os.environ.pop("MSAL_TOKEN_CACHE"))
         preview_only = os.environ.get("PREVIEW_ONLY") == "true"
+        mode = os.environ.get("SYNC_MODE", "none")
+        if mode not in {"none", "test", "backfill"} or (preview_only and mode != "none"):
+            print("运行模式组合无效。", file=sys.stderr)
+            return 1
         expected_run = os.environ["EXPECTED_SOURCE_RUN"].strip()
         source_run = payload.get("source_run")
-        if not preview_only and source_run != (expected_run or None):
+        if not preview_only and (mode == "none" or expected_run) and source_run != (expected_run or None):
             print("缓存来源与预期运行不符。", file=sys.stderr)
             return 1
-        if not preview_only:
-            print(f"缓存来源：{expected_run or '初始缓存'}")
+        if mode != "none" and not source_run:
+            print("正式写入需要已验证的云端缓存。", file=sys.stderr)
+            return 1
         cache = msal.SerializableTokenCache()
         cache.deserialize(json.dumps(payload["cache"] if source_run else payload))
         app = msal.PublicClientApplication(
@@ -47,8 +53,13 @@ def main() -> int:
             preview(result["access_token"], days=30)
             return 0
 
-        count_items("me/todo/lists", result["access_token"])
-        count_items("me/calendars", result["access_token"])
+        token = result["access_token"]
+        operations = None
+        if mode == "none":
+            count_items("me/todo/lists", token)
+            count_items("me/calendars", token)
+        else:
+            operations = plan_sync(token, mode)
         updated = json.loads(cache.serialize())
         updated.pop("AccessToken", None)
         updated.pop("IdToken", None)
@@ -66,14 +77,16 @@ def main() -> int:
             timeout=30,
             check=True,
         )
+        print(f"已静默续期，缓存已写回（运行 {run_id}）。")
+        if operations is not None:
+            apply_sync(token, operations)
     except PreviewError as exc:
         print(f"预览失败：{exc}", file=sys.stderr)
         return 1
     except Exception as exc:
-        print(f"云端续期验证失败（{type(exc).__name__}）。", file=sys.stderr)
+        print(f"云端运行失败（{type(exc).__name__}）。", file=sys.stderr)
         return 1
 
-    print(f"已静默续期，任务和日历读取成功，缓存已写回（运行 {run_id}）。")
     return 0
 
 
