@@ -2,7 +2,7 @@ name: Check cloud token refresh
 
 on:
   schedule:
-    - cron: '2-57/5 * * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       preview_only:
