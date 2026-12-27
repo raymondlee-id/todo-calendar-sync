@@ -19,6 +19,7 @@ on:
           - none
           - test
           - backfill
+          - repair-test
 
 permissions:
   contents: read

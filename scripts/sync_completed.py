@@ -17,6 +17,10 @@ TEST_LISTS = {"🔧 工作待办", "☕ 生活日常"}
 TEST_PREFIXES = ("[同步测试]", "同步测试 ")
 
 
+def task_digest(key):
+    return sha256(json.dumps(key, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def write_event(token, method, path, body=None):
     request = Request(
         f"https://graph.microsoft.com/v1.0/{path}",
@@ -44,7 +48,7 @@ def event_body(task, list_name, key, day):
         "isReminderOn": False,
     }
     fingerprint = sha256(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()
-    marker = {"task": list(key), "day": day.isoformat(), "fingerprint": fingerprint}
+    marker = {"task": task_digest(key), "day": day.isoformat(), "fingerprint": fingerprint}
     body["singleValueExtendedProperties"] = [
         {"id": PROPERTY_ID, "value": json.dumps(marker, separators=(",", ":"))}
     ]
@@ -66,6 +70,7 @@ def plan_sync(token, mode):
             tasks[key] = (name, task, day)
 
     existing = {}
+    legacy = []
     query = urlencode({
         "$select": "id",
         "$filter": (
@@ -77,11 +82,24 @@ def plan_sync(token, mode):
     for name, calendar_id in calendars.items():
         path = f"me/calendars/{quote(calendar_id, safe='')}/events"
         for event in iter_items(f"{path}?{query}", token):
-            marker = json.loads(event["singleValueExtendedProperties"][0]["value"])
-            key = tuple(marker["task"])
+            value = event["singleValueExtendedProperties"][0]["value"]
+            event_path = f"{path}/{quote(event['id'], safe='')}"
+            try:
+                marker = json.loads(value)
+            except json.JSONDecodeError:
+                if mode != "repair-test" or len(value) != 255:
+                    raise
+                legacy.append((name, event_path, value))
+                continue
+            key = marker["task"]
+            if not isinstance(key, str):
+                raise ValueError("同步标识格式不受支持")
             if key in existing:
                 raise ValueError("同步标识重复")
-            existing[key] = (name, f"{path}/{quote(event['id'], safe='')}", marker)
+            existing[key] = (name, event_path, marker)
+
+    if mode == "repair-test":
+        return plan_test_marker_repair(tasks, legacy, existing)
 
     # 所有列表和日历都读完才生成写入动作，避免遗漏数据时误删。
     operations = []
@@ -90,7 +108,7 @@ def plan_sync(token, mode):
             name not in TEST_LISTS or not task["title"].startswith(TEST_PREFIXES)
         ):
             continue
-        current = existing.get(key)
+        current = existing.get(task_digest(key))
         calendar = LIST_MAPPING[name]
         if current and current[0] != calendar:
             raise ValueError("现有同步事件与目标日历不一致")
@@ -113,6 +131,33 @@ def plan_sync(token, mode):
             for calendar, method, _, _ in operations
         ):
             raise ValueError("补录范围超出确认")
+    return operations
+
+
+def plan_test_marker_repair(tasks, legacy, existing):
+    operations = []
+    for calendar in sorted(set(LIST_MAPPING.values())):
+        matches = []
+        for key, (name, task, day) in tasks.items():
+            if (
+                name not in TEST_LISTS
+                or LIST_MAPPING[name] != calendar
+                or day is None
+                or not task["title"].startswith(TEST_PREFIXES)
+                or task_digest(key) in existing
+            ):
+                continue
+            body, marker = event_body(task, name, key, day)
+            old = {**marker, "task": list(key)}
+            prefix = json.dumps(old, separators=(",", ":"))[:255]
+            for event_calendar, path, value in legacy:
+                if event_calendar == calendar and value == prefix:
+                    matches.append((calendar, "PATCH", path, {
+                        "singleValueExtendedProperties": body["singleValueExtendedProperties"]
+                    }))
+        if len(matches) != 1:
+            raise ValueError("未能唯一确认测试事件的旧标记")
+        operations.extend(matches)
     return operations
 
 
